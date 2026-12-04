@@ -1,9 +1,3 @@
-# Track only the two course folders and this ignore file at the root.
-/*
-!/.gitignore
-!/Lecture slides/
-!/Project/
-
 # Python environments, caches, and local secrets.
 __pycache__/
 *.py[cod]
