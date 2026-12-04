@@ -35,10 +35,8 @@ The Digits dataset comes with scikit-learn, so the experiment loads it directly.
 ### December 4, 2026
 
 - Created the five project guides and this README.
-- Recorded the project scope after Lecture 34. The custom activation applies to binary classification. The multiclass model uses standard softmax.
 - Prepared the Digits data for telling handwritten 0s and 1s apart. The script splits the data into training and test sets, scales the pixels using training statistics, and adds a column of ones for the bias.
 - Implemented the standard sigmoid model from §3.1 of the writeup. It can compute predictions, loss, the gradient, and the Hessian–vector product needed for training.
-- Finished the checks in Section 2 of the implementation plan. The zero-weight results matched what we expected, the bias stayed out of the penalty, and the code handled large scores without overflow.
 
 ### Next milestone
 
