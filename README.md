@@ -30,24 +30,15 @@ The Digits dataset comes with scikit-learn, so the experiment loads it directly.
 
 ## Updates
 
-### December 4, 2026 - simple version
 
-- Created five project guides and this README.
-- Wrote down the three models for the project. Two are for telling a 0 from a 1, and standard softmax is for choosing among all ten digits.
-- Set up the first experiment with pictures of handwritten 0s and 1s. We’ll use some pictures to adjust the model’s weights and save the rest to see how it does on pictures it hasn’t seen.
-- Wrote the sigmoid code from §3.1 of the writeup. It gives each picture a chance of being a 1, measures how far off the guess is, and calculates the derivatives we’ll use to adjust the weights.
-- Ran the Section 2 checks and got the expected results for the starting weights, the bias, and very large scores.
-
-
-## Updates - compex version
 
 ### December 4, 2026
 
-- Created five project guides and this README.
-- Wrote down the three models for the project. Two are for telling a 0 from a 1, and standard softmax is for choosing among all ten digits.
-- Set up the first experiment with pictures of handwritten 0s and 1s. We’ll use some pictures to adjust the model’s weights and save the rest to see how it does on pictures it hasn’t seen.
-- Wrote the sigmoid code from §3.1 of the writeup. It gives each picture a chance of being a 1, measures how far off the guess is, and calculates the derivatives we’ll use to adjust the weights.
-- Ran the Section 2 checks and got the expected results for the starting weights, the bias, and very large scores.
+- Created the five project guides and this README.
+- Recorded the project scope after Lecture 34. The custom activation applies to binary classification. The multiclass model uses standard softmax.
+- Prepared the Digits data for telling handwritten 0s and 1s apart. The script splits the data into training and test sets, scales the pixels using training statistics, and adds a column of ones for the bias.
+- Implemented the standard sigmoid model from §3.1 of the writeup. It can compute predictions, loss, the gradient, and the Hessian–vector product needed for training.
+- Finished the checks in Section 2 of the implementation plan. The zero-weight results matched what we expected, the bias stayed out of the penalty, and the code handled large scores without overflow.
 
 ### Next milestone
 
