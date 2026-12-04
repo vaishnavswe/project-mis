@@ -39,7 +39,4 @@ The Digits dataset comes with scikit-learn, so the experiment loads it directly.
 - Implemented the standard sigmoid model from §3.1 of the writeup. It can compute predictions, loss, the gradient, and the Hessian–vector product needed for training.
 
 ### Next milestone
-
-Train the 0-vs-1 model with Newton–CG and compare the result with scikit-learn.
-
-Add new dated entries at the top of **Updates** as work lands. Include what changed and link to the relevant files when available.
+idk
