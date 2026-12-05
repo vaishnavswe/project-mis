@@ -85,6 +85,65 @@ F_0(u)=u/2+\big[u\arctan u-\tfrac12\log(1+u^2)\big]/\pi.
 $$
 It satisfies $F_0'=1/2+\arctan(u)/\pi$, with curvature $1/[\pi(1+u^2)]$. State the anchor if you use it. The resulting score-space loss is convex, but the corresponding primal potential has infinite endpoint values at hard labels. This matters if you claim a finite hard-label divergence. The worked option above avoids that issue. [Project writeup, §3.2](https://chatgpt.com/library?file_id=libfile_64b703582d0081919b06fed5eaccde87&account_id=personal)
 
+### Arctan activation used in our implementation (Writeup §3.2)
+
+We use $a(u)=\tfrac12+\arctan(u)/\pi$. Its left tail behaves like
+$1/(\pi|u|)$, so the integral from $-\infty$ in the project writeup
+diverges for this activation. We define $F_0(u)=\int_0^u a(t)\,dt$.
+
+Integration by parts gives
+$\int_0^u\arctan(t)\,dt=u\arctan(u)-\tfrac12\log(1+u^2)$, so
+
+$$
+F_0(u)=\frac{u}{2}
++\frac{u\arctan(u)-\tfrac12\log(1+u^2)}{\pi}.
+$$
+
+**From the loss to the gradient.** For one example, let
+$u_i=w^\top x_i$ and $\ell_i=F_0(u_i)-y_i u_i$. Differentiating the
+primitive gives
+
+$$
+F_0'(u)
+=\frac12+\frac1\pi\left(\arctan u+
+\frac{u}{1+u^2}-\frac{u}{1+u^2}\right)
+=\frac12+\frac{\arctan u}{\pi}=a(u).
+$$
+
+Thus $d\ell_i/du_i=a(u_i)-y_i$. Since $\nabla_w u_i=x_i$, the chain
+rule gives the per-example gradient $x_i[a(u_i)-y_i]$.
+
+**From the gradient to the Hessian–vector product.** Perturbing $w$ to
+$w+tv$ changes the score at rate $x_i^\top v$. Differentiating the
+per-example gradient in that direction gives
+$x_i a'(u_i)(x_i^\top v)$, where $a'(u)=1/[\pi(1+u^2)]$.
+
+Summing over the examples and adding the masked regularization terms gives
+
+$$
+\begin{aligned}
+E_{\mathrm{atan}}(w)
+&=\sum_i [F_0(u_i)-y_i u_i]+\frac{\lambda}{2}w^\top Mw,\\
+\nabla E_{\mathrm{atan}}(w)
+&=X^\top\big(a(Xw)-y\big)+\lambda Mw,\\
+H_{\mathrm{atan},w}[v]
+&=X^\top\big(a'(Xw)\odot(Xv)\big)+\lambda Mv.
+\end{aligned}
+$$
+
+The mask $M$ excludes the final bias coordinate from regularization.
+For any direction $v$, the directional curvature is
+
+$$
+v^\top H_{\mathrm{atan},w}[v]
+=\sum_i a'(u_i)(x_i^\top v)^2+\lambda\|Mv\|^2\ge 0.
+$$
+
+Both terms are nonnegative because $a'(u_i)>0$ and $\lambda>0$.
+Therefore, the objective is convex.
+
+[Project writeup, §3.2](https://chatgpt.com/library?file_id=libfile_64b703582d0081919b06fed5eaccde87&account_id=personal)
+
 ## 4. Multiclass softmax
 
 Each $y_i$ is a one-hot vector of length $K$. For one example let $u=W^\top x$, $T=\sum_j e^{u_j}$, and $z_k=e^{u_k}/T$. The negative log probability assigned to the true class is

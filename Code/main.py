@@ -178,5 +178,57 @@ def binary_hessian_vector_product(X, direction, curvature, regularization_streng
     hessian_vector_product += regularization_strength_lambda * regularized_direction
     return hessian_vector_product  # Hv
 
+
+def arctan_activation(scores):
+    return 0.5 + np.arctan(scores) / np.pi
+
+
+def arctan_curvature(scores):
+    return 1.0 / (np.pi * (1.0 + scores**2))
+
+
+def arctan_phi_star(scores):
+    """Integrate from zero; the draft's integral from negative infinity diverges."""
+    return (
+        scores / 2.0
+        + (scores * np.arctan(scores) - 0.5 * np.log1p(scores**2)) / np.pi
+    )
+
+
+def arctan_objective(X, y, weights, regularization_strength_lambda):
+    scores = X @ weights
+    losses = arctan_phi_star(scores) - y * scores
+
+    feature_weights = weights[:-1]
+    penalty = 0.5 * regularization_strength_lambda * (feature_weights @ feature_weights)
+    return losses.sum() + penalty
+
+
+def arctan_gradient_and_curvature(X, y, weights, regularization_strength_lambda):
+    scores = X @ weights
+    activation = arctan_activation(scores)
+    curvature = arctan_curvature(scores)
+
+    regularized_weights = weights.copy()
+    regularized_weights[-1] = 0.0
+
+    gradient = X.T @ (activation - y)
+    gradient += regularization_strength_lambda * regularized_weights
+    return gradient, curvature
+
+
+def arctan_hessian_vector_product(
+    X, direction, curvature, regularization_strength_lambda
+):
+    score_changes = X @ direction
+    hessian_vector_product = X.T @ (curvature * score_changes)
+
+    regularized_direction = direction.copy()
+    regularized_direction[-1] = 0.0
+
+    hessian_vector_product += regularization_strength_lambda * regularized_direction
+    return hessian_vector_product
+
+
 if __name__ == "__main__":
     main()
