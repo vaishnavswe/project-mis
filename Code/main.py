@@ -1,157 +1,41 @@
+import time
 import numpy as np
-from sklearn.datasets import load_digits
-from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import StandardScaler
-from newton_cg import newton_cg_optimize
+
+from optimizer import newton_cg
+from softmax import (
+    softmax,
+    one_hot_encode,
+    softmax_objective,
+    softmax_gradient_and_curvature,
+    softmax_hessian_vector_product,
+    project_gauge
+)
+from datasets import (
+    prepare_binary_digits,
+    prepare_breast_cancer,
+    prepare_multiclass_digits,
+    prepare_wine
+)
+
 
 def main():
-    digit_pixels, digit_labels = load_digits(return_X_y=True)
+    print("\n========== Binary Digits ==========")
+    X_train, y_train, X_test, y_test = prepare_binary_digits()
+    train_binary_sigmoid(X_train, y_train, X_test, y_test)
+    train_binary_arctan(X_train, y_train, X_test, y_test)
 
-    is_zero_or_one = (digit_labels == 0) | (digit_labels == 1)
-    binary_pixels = digit_pixels[is_zero_or_one]
-    binary_labels = digit_labels[is_zero_or_one]
+    print("\n========== Breast Cancer ==========")
+    X_train, y_train, X_test, y_test = prepare_breast_cancer()
+    train_binary_sigmoid(X_train, y_train, X_test, y_test)
+    train_binary_arctan(X_train, y_train, X_test, y_test)
 
-    # im stratifying so both splits have similar proportions of 0s and 1s.
-    training_pixels, test_pixels, y_train, y_test = train_test_split(
-        binary_pixels,
-        binary_labels,
-        test_size=0.20,
-        random_state=42,
-        stratify=binary_labels,
-    )
+    print("\n========== Multiclass Digits ==========")
+    X_train, y_train, X_test, y_test = prepare_multiclass_digits()
+    train_multiclass_softmax(X_train, y_train, X_test, y_test)
 
-    # y_train[i] is the y_i for training picture i.
-    # y_test[i] is the y_i for test picture i.
-
-    # im fitting on the training pixels so the test data doesn't influence the scaling.
-    scaler = StandardScaler()
-    scaled_training_pixels = scaler.fit_transform(training_pixels) # x_i
-    scaled_test_pixels = scaler.transform(test_pixels) # x_i for test data
-
-    # im adding the ones after scaling so the last column can act as the bias.
-    X_train = np.column_stack( # x_i with the bias entry
-        (scaled_training_pixels, np.ones(scaled_training_pixels.shape[0])) 
-    )
-    X_test = np.column_stack( # x_i with the bias entry for test data
-        (scaled_test_pixels, np.ones(scaled_test_pixels.shape[0]))
-    )
-
-    # im checking that the last entry of every x_i is 1 so it contributes 1 * b.
-    bias_columns_are_ones = (
-        np.all(X_train[:, -1] == 1) and np.all(X_test[:, -1] == 1)
-    )
-
-    print("Training:", X_train.shape, y_train.shape)
-    print("Test:", X_test.shape, y_test.shape)
-    print("Bias columns are all ones:", bias_columns_are_ones)
-
-    run_binary_sigmoid_experiment_part_3_1(X_train, y_train, X_test, y_test)
-    run_binary_arctan_experiment(X_train, y_train, X_test, y_test)
-    
-def run_binary_sigmoid_experiment_part_3_1(X_train, y_train, X_test, y_test):
-
-    lam = 1.0
-    initial_weights = np.zeros(X_train.shape[1])
-
-    weights, status, history, counts = newton_cg_optimize(
-        objective=lambda w: binary_objective(X_train, y_train, w, lam),
-        gradient_and_state=lambda w: binary_gradient_and_curvature(
-            X_train, y_train, w, lam
-        ),
-        hessian_vector_product=lambda v, curvature: binary_hessian_vector_product(
-            X_train, v, curvature, lam
-        ),
-        initial_weights=initial_weights,
-    )
-
-    print("\nSigmoid training with Newton–CG")
-    print("Solver status:", status)
-    print("Accepted Newton steps:", len(history) - 1)
-    print(f"Initial objective: {history[0]['objective']:.6f}")
-    print(f"Final objective: {history[-1]['objective']:.6f}")
-    print(f"Final gradient norm: {history[-1]['gradient_norm']:.3e}")
-    print("Work counts:", counts)
-
-    predictions = (X_test @ weights >= 0).astype(int)
-    print(f"Held-out accuracy: {np.mean(predictions == y_test):.2%}")
-
-    weights = np.zeros(X_train.shape[1])  # w starts at zero, including b
-    regularization_strength_lambda = 1.0  # lambda for this first check
-
-    training_scores = X_train @ weights  # entry i is u_i
-    training_probabilities = sigmoid(training_scores)  # entry i is z_i
-    initial_objective = binary_objective(
-        X_train, y_train, weights, regularization_strength_lambda
-    )  # E(w) at the starting weights
-
-    assert np.allclose(training_probabilities, 0.5)
-    assert np.isclose(initial_objective, len(y_train) * np.log(2))
-
-    print("First five probabilities:", training_probabilities[:5])
-    print(f"Initial objective: {initial_objective:.4f}")
-
-    print()
-
-    gradient, curvature = binary_gradient_and_curvature(
-        X_train, y_train, weights, regularization_strength_lambda
-    )
-
-    # im testing v with a 1 only in the bias entry, so Xv is all ones.
-    test_direction = np.zeros_like(weights)
-    test_direction[-1] = 1.0
-
-    test_product = binary_hessian_vector_product(
-        X_train, test_direction, curvature, regularization_strength_lambda
-    )
-
-    assert gradient.shape == weights.shape
-    assert np.allclose(curvature, 0.25)
-    assert np.isclose(test_product[-1], len(y_train) * 0.25)
-
-    print("Gradient shape:", gradient.shape)
-    print("First five curvature values:", curvature[:5])
-    print(f"Bias entry of Hv: {test_product[-1]:.1f}")
-
-    # we are checking if the penalty term is correct and gives the expected value. 
-    # The penalty is (lambda / 2) * w^T C w, where C is the identity matrix with the last row and column 
-    # zeroed out. This means that the bias term does not contribute to the penalty. In this case, we are 
-    # setting one feature weight to 2, so the penalty should be nonzero and equal to 
-    # (lambda / 2) * 2^2 = lambda * 2.0.
-    weights_for_penalty_check = weights.copy()
-    weights_for_penalty_check[0] = 2.0
-
-    weights_with_new_bias = weights_for_penalty_check.copy()
-    weights_with_new_bias[-1] = 3.0  # only b changes
-
-    for test_weights in (weights_for_penalty_check, weights_with_new_bias):
-        regularized_objective = binary_objective(
-            X_train, y_train, test_weights, regularization_strength_lambda
-        )
-        data_loss = binary_objective(X_train, y_train, test_weights, 0.0)
-
-        # im subtracting the data loss to get just (lambda / 2) * 2^2.
-        assert np.isclose(
-            regularized_objective - data_loss,
-            2.0 * regularization_strength_lambda,
-        )
-
-    print("Bias penalty check passed.")
-
-    # These two rows give scores u_0 = -1000 and u_1 = 1000.
-    extreme_X = np.array([[-1000.0, 1.0], [1000.0, 1.0]])
-    extreme_weights = np.array([1.0, 0.0])
-    extreme_y = np.array([1, 0])  # both labels oppose the predicted class
-
-    with np.errstate(over="raise", invalid="raise"):
-        extreme_probabilities = sigmoid(extreme_X @ extreme_weights)
-        extreme_objective = binary_objective(
-            extreme_X, extreme_y, extreme_weights, 0.0
-        )
-
-    assert np.allclose(extreme_probabilities, [0.0, 1.0])
-    assert np.isclose(extreme_objective, 2000.0)
-
-    print(f"Extreme-score objective: {extreme_objective:.1f}")
+    print("\n========== Wine ==========")
+    X_train, y_train, X_test, y_test = prepare_wine()
+    train_multiclass_softmax(X_train, y_train, X_test, y_test)
 
 def sigmoid(scores):
     probabilities = np.empty_like(scores, dtype=float)
@@ -255,31 +139,358 @@ def arctan_hessian_vector_product(
     hessian_vector_product += regularization_strength_lambda * regularized_direction
     return hessian_vector_product
 
-def run_binary_arctan_experiment(X_train, y_train, X_test, y_test):
-    lam = 1.0
-    initial_weights = np.zeros(X_train.shape[1])
+def train_binary_sigmoid(
+    X_train, y_train, X_test, y_test,
+    regularization_strength_lambda=1.0
+):
+    # Initialize weights
+    w0 = np.zeros(X_train.shape[1])
 
-    weights, status, history, counts = newton_cg_optimize(
-        objective=lambda w: arctan_objective(X_train, y_train, w, lam),
-        gradient_and_state=lambda w: arctan_gradient_and_curvature(
-            X_train, y_train, w, lam
-        ),
-        hessian_vector_product=lambda v, curvature: arctan_hessian_vector_product(
-            X_train, v, curvature, lam
-        ),
-        initial_weights=initial_weights,
+    # Define objective function
+    def objective(w):
+        return binary_objective(
+            X_train,
+            y_train,
+            w,
+            regularization_strength_lambda
+        )
+
+    # Define gradient and curvature
+    def gradient_and_curvature(w):
+        return binary_gradient_and_curvature(
+            X_train,
+            y_train,
+            w,
+            regularization_strength_lambda
+        )
+
+    # Define Hessian-vector product
+    def hvp(v, curvature):
+        return binary_hessian_vector_product(
+            X_train,
+            v,
+            curvature,
+            regularization_strength_lambda
+        )
+
+    # Train using Newton-CG
+    start_time = time.perf_counter()
+
+    result = newton_cg(
+        objective,
+        gradient_and_curvature,
+        hvp,
+        w0
     )
 
-    predictions = (X_test @ weights >= 0).astype(int)
+    elapsed_time = time.perf_counter() - start_time
 
-    print("\nArctan training with Newton–CG")
-    print("Solver status:", status)
-    print("Accepted Newton steps:", len(history) - 1)
-    print(f"Initial objective: {history[0]['objective']:.6f}")
-    print(f"Final objective: {history[-1]['objective']:.6f}")
-    print(f"Final gradient norm: {history[-1]['gradient_norm']:.3e}")
-    print("Work counts:", counts)
-    print(f"Held-out accuracy: {np.mean(predictions == y_test):.2%}")
+    # Get optimized weights
+    w = result["weights"]
+
+    # Training predictions
+    train_probabilities = sigmoid(X_train @ w)
+    train_predictions = (
+        train_probabilities >= 0.5
+    ).astype(int)
+
+    # Test predictions
+    test_probabilities = sigmoid(X_test @ w)
+    test_predictions = (
+        test_probabilities >= 0.5
+    ).astype(int)
+
+    # Calculate accuracy
+    train_accuracy = np.mean(
+        train_predictions == y_train
+    )
+
+    test_accuracy = np.mean(
+        test_predictions == y_test
+    )
+
+    # Print results
+    print("\n===== Binary Sigmoid Newton-CG =====")
+
+    print("Status:", result["status"])
+    print("Converged:", result["converged"])
+
+    print(
+        "Initial objective:",
+        result["history"][0]["objective"]
+    )
+
+    print(
+        "Final objective:",
+        result["history"][-1]["objective"]
+    )
+
+    print(
+        "Final gradient norm:",
+        result["history"][-1]["gradient_norm"]
+    )
+
+    print("Training accuracy:", train_accuracy)
+    print("Test accuracy:", test_accuracy)
+
+    print("Outer iterations:", result["outer_iterations"])
+    print("CG iterations:", result["cg_iterations"])
+    print("HVP calls:", result["hvp_calls"])
+    print("Objective calls:", result["objective_calls"])
+    print("Gradient calls:", result["gradient_calls"])
+
+    print(f"Runtime: {elapsed_time:.6f} seconds")
+
+    result["train_accuracy"] = train_accuracy
+    result["test_accuracy"] = test_accuracy
+    result["runtime"] = elapsed_time
+
+    return result
+
+def train_binary_arctan(
+    X_train, y_train, X_test, y_test,
+    regularization_strength_lambda=1.0
+):
+    # Initialize weights
+    w0 = np.zeros(X_train.shape[1])
+
+    # Objective function
+    def objective(w):
+        return arctan_objective(
+            X_train,
+            y_train,
+            w,
+            regularization_strength_lambda
+        )
+
+    # Gradient and curvature
+    def gradient_and_curvature(w):
+        return arctan_gradient_and_curvature(
+            X_train,
+            y_train,
+            w,
+            regularization_strength_lambda
+        )
+
+    # Hessian-vector product
+    def hvp(v, curvature):
+        return arctan_hessian_vector_product(
+            X_train,
+            v,
+            curvature,
+            regularization_strength_lambda
+        )
+
+    # Train using Newton-CG
+    start_time = time.perf_counter()
+
+    result = newton_cg(
+        objective,
+        gradient_and_curvature,
+        hvp,
+        w0
+    )
+
+    elapsed_time = time.perf_counter() - start_time
+
+    # Optimized weights
+    w = result["weights"]
+
+    # Predictions
+    train_probabilities = arctan_activation(X_train @ w)
+    test_probabilities = arctan_activation(X_test @ w)
+
+    train_predictions = (
+        train_probabilities >= 0.5
+    ).astype(int)
+
+    test_predictions = (
+        test_probabilities >= 0.5
+    ).astype(int)
+
+    # Accuracy
+    train_accuracy = np.mean(
+        train_predictions == y_train
+    )
+
+    test_accuracy = np.mean(
+        test_predictions == y_test
+    )
+
+    # Print results
+    print("\n===== Binary Arctan Newton-CG =====")
+
+    print("Status:", result["status"])
+    print("Converged:", result["converged"])
+
+    print(
+        "Initial objective:",
+        result["history"][0]["objective"]
+    )
+
+    print(
+        "Final objective:",
+        result["history"][-1]["objective"]
+    )
+
+    print(
+        "Final gradient norm:",
+        result["history"][-1]["gradient_norm"]
+    )
+
+    print("Training accuracy:", train_accuracy)
+    print("Test accuracy:", test_accuracy)
+
+    print("Outer iterations:", result["outer_iterations"])
+    print("CG iterations:", result["cg_iterations"])
+    print("HVP calls:", result["hvp_calls"])
+    print("Objective calls:", result["objective_calls"])
+    print("Gradient calls:", result["gradient_calls"])
+
+    print(f"Runtime: {elapsed_time:.6f} seconds")
+
+    result["train_accuracy"] = train_accuracy
+    result["test_accuracy"] = test_accuracy
+    result["runtime"] = elapsed_time
+
+    return result
+
+def train_multiclass_softmax(
+    X_train, y_train, X_test, y_test,
+    regularization_strength_lambda=1.0
+):
+    # Number of classes
+    num_classes = len(np.unique(y_train))
+
+    # One-hot encoding
+    Y_train = one_hot_encode(
+        y_train, num_classes
+    )
+
+    # Initialize weight matrix
+    W0 = np.zeros(
+        (X_train.shape[1], num_classes)
+    )
+
+    # Objective function
+    def objective(W):
+        return softmax_objective(
+            X_train,
+            Y_train,
+            W,
+            regularization_strength_lambda
+        )
+
+    # Gradient and curvature
+    def gradient_and_curvature(W):
+        gradient, probabilities = (
+            softmax_gradient_and_curvature(
+                X_train,
+                Y_train,
+                W,
+                regularization_strength_lambda
+            )
+        )
+
+        return project_gauge(gradient), probabilities
+
+    # Hessian-vector product
+    def hvp(V, probabilities):
+        V = project_gauge(V)
+
+        product = softmax_hessian_vector_product(
+            X_train,
+            V,
+            probabilities,
+            regularization_strength_lambda
+        )
+
+        return project_gauge(product)
+
+    # Train using Newton-CG
+    start_time = time.perf_counter()
+
+    result = newton_cg(
+        objective,
+        gradient_and_curvature,
+        hvp,
+        W0
+    )
+
+    elapsed_time = time.perf_counter() - start_time
+
+    # Optimized weight matrix
+    W = project_gauge(result["weights"])
+
+    result["weights"] = W
+
+    # Training probabilities
+    train_probabilities = softmax(X_train @ W)
+
+    # Test probabilities
+    test_probabilities = softmax(X_test @ W)
+
+    # Predictions
+    train_predictions = np.argmax(
+        train_probabilities, axis=1
+    )
+
+    test_predictions = np.argmax(
+        test_probabilities, axis=1
+    )
+
+    # Accuracy
+    train_accuracy = np.mean(
+        train_predictions == y_train
+    )
+
+    test_accuracy = np.mean(
+        test_predictions == y_test
+    )
+
+    # Print results
+    print("\n===== Multiclass Softmax Newton-CG =====")
+
+    print("Status:", result["status"])
+    print("Converged:", result["converged"])
+    print("Weight shape:", W.shape)
+
+    print(
+        "Initial objective:",
+        result["history"][0]["objective"]
+    )
+
+    print(
+        "Final objective:",
+        result["history"][-1]["objective"]
+    )
+
+    print(
+        "Final gradient norm:",
+        result["history"][-1]["gradient_norm"]
+    )
+
+    print("Training accuracy:", train_accuracy)
+    print("Test accuracy:", test_accuracy)
+
+    print("Outer iterations:", result["outer_iterations"])
+    print("CG iterations:", result["cg_iterations"])
+    print("HVP calls:", result["hvp_calls"])
+    print("Objective calls:", result["objective_calls"])
+    print("Gradient calls:", result["gradient_calls"])
+
+    print(
+        "Gauge constraint error:",
+        np.max(np.abs(W.sum(axis=1)))
+    )
+
+    print(f"Runtime: {elapsed_time:.6f} seconds")
+
+    result["train_accuracy"] = train_accuracy
+    result["test_accuracy"] = test_accuracy
+    result["runtime"] = elapsed_time
+
+    return result
 
 if __name__ == "__main__":
     main()
