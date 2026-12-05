@@ -2,7 +2,7 @@ import numpy as np
 from sklearn.datasets import load_digits
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
-
+from newton_cg import newton_cg_optimize
 
 def main():
     digit_pixels, digit_labels = load_digits(return_X_y=True)
@@ -45,9 +45,35 @@ def main():
     print("Test:", X_test.shape, y_test.shape)
     print("Bias columns are all ones:", bias_columns_are_ones)
 
-    run_binary_sigmoid_experiment_part_3_1(X_train, y_train)
+    run_binary_sigmoid_experiment_part_3_1(X_train, y_train, X_test, y_test)
+    run_binary_arctan_experiment(X_train, y_train, X_test, y_test)
+    
+def run_binary_sigmoid_experiment_part_3_1(X_train, y_train, X_test, y_test):
 
-def run_binary_sigmoid_experiment_part_3_1(X_train, y_train):
+    lam = 1.0
+    initial_weights = np.zeros(X_train.shape[1])
+
+    weights, status, history, counts = newton_cg_optimize(
+        objective=lambda w: binary_objective(X_train, y_train, w, lam),
+        gradient_and_state=lambda w: binary_gradient_and_curvature(
+            X_train, y_train, w, lam
+        ),
+        hessian_vector_product=lambda v, curvature: binary_hessian_vector_product(
+            X_train, v, curvature, lam
+        ),
+        initial_weights=initial_weights,
+    )
+
+    print("\nSigmoid training with Newton–CG")
+    print("Solver status:", status)
+    print("Accepted Newton steps:", len(history) - 1)
+    print(f"Initial objective: {history[0]['objective']:.6f}")
+    print(f"Final objective: {history[-1]['objective']:.6f}")
+    print(f"Final gradient norm: {history[-1]['gradient_norm']:.3e}")
+    print("Work counts:", counts)
+
+    predictions = (X_test @ weights >= 0).astype(int)
+    print(f"Held-out accuracy: {np.mean(predictions == y_test):.2%}")
 
     weights = np.zeros(X_train.shape[1])  # w starts at zero, including b
     regularization_strength_lambda = 1.0  # lambda for this first check
@@ -229,6 +255,31 @@ def arctan_hessian_vector_product(
     hessian_vector_product += regularization_strength_lambda * regularized_direction
     return hessian_vector_product
 
+def run_binary_arctan_experiment(X_train, y_train, X_test, y_test):
+    lam = 1.0
+    initial_weights = np.zeros(X_train.shape[1])
+
+    weights, status, history, counts = newton_cg_optimize(
+        objective=lambda w: arctan_objective(X_train, y_train, w, lam),
+        gradient_and_state=lambda w: arctan_gradient_and_curvature(
+            X_train, y_train, w, lam
+        ),
+        hessian_vector_product=lambda v, curvature: arctan_hessian_vector_product(
+            X_train, v, curvature, lam
+        ),
+        initial_weights=initial_weights,
+    )
+
+    predictions = (X_test @ weights >= 0).astype(int)
+
+    print("\nArctan training with Newton–CG")
+    print("Solver status:", status)
+    print("Accepted Newton steps:", len(history) - 1)
+    print(f"Initial objective: {history[0]['objective']:.6f}")
+    print(f"Final objective: {history[-1]['objective']:.6f}")
+    print(f"Final gradient norm: {history[-1]['gradient_norm']:.3e}")
+    print("Work counts:", counts)
+    print(f"Held-out accuracy: {np.mean(predictions == y_test):.2%}")
 
 if __name__ == "__main__":
     main()

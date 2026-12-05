@@ -61,3 +61,32 @@ For unweighted L2 logistic regression, the corresponding scikit-learn reference 
 - [ ] Check the Canvas assignment for exact upload format, team submission instructions and deadline. Lecture 32 announced **December 11 at 4 a.m.** and a voluntary presentation. The attached writeup does not specify packaging.
 
 For the rubric and unresolved course details, see [Project Requirements](COT5615_Project_Requirements.md). For the algorithms behind the measurements, see [Implementation Plan](COT5615_Implementation_Plan.md).
+
+
+---
+## 6. Preliminary results — Digits 0 vs. 1
+
+Both binary models used the same stratified 80/20 split (seed 42),
+with 288 training images and 72 held-out images. We trained both with
+our Newton–CG solver and Armijo backtracking, starting from zero weights
+with $\lambda=1$.
+
+| Metric | Sigmoid | Arctan |
+| --- | ---: | ---: |
+| Solver status | Converged | Converged |
+| Accepted Newton steps | 8 | 8 |
+| Initial training objective | 199.626388 | 0.000000 |
+| Final training objective | 2.930779 | −368.313711 |
+| Final gradient norm | 2.333e-4 | 1.544e-4 |
+| Objective evaluations | 9 | 9 |
+| Gradient evaluations | 9 | 9 |
+| Hessian–vector products | 82 | 68 |
+| Completed CG iterations | 82 | 68 |
+| Held-out accuracy | 72/72 (100%) | 72/72 (100%) |
+
+On this split, both models took eight Newton steps and classified all
+72 held-out images correctly. Arctan used 14 fewer Hessian–vector products.
+Each objective decreased relative to its own starting value. The models
+use different loss functions and objective baselines.
+
+Reproduce both runs from `Code/` with `python main.py`.
