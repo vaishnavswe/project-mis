@@ -94,3 +94,35 @@ These results used NumPy 2.3.5 and scikit-learn 1.8.0. To reproduce both runs fr
 ```bash
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python main.py
 ```
+
+### Standard sigmoid solver comparison (§6.2)
+
+The project Newton–CG, scikit-learn Newton–CG, and SAGA use the same Digits
+0 vs. 1 split and scaled pixels. All three are evaluated using the objective
+and gradient from Lecture 30, slides 7–8. Each score is $u_n=w^T x_n$,
+where $x_n$ ends in a 1 and $w$ ends in the bias. The training objective is
+
+$$
+E_{LR}(w) =
+\sum_{n=1}^{N}\bigl[\log(1+e^{u_n})-y_n u_n\bigr]
++\frac{\lambda}{2}\lVert w_{\mathrm{features}}\rVert_2^2.
+$$
+
+For unweighted samples, scikit-learn divides the sum of the losses by $N$
+and adds $\lVert w_{\mathrm{features}}\rVert_2^2/(2NC)$. Multiplying its
+objective by $N$ gives the same sum of losses with a penalty coefficient
+of $1/(2C)$. Matching the coefficients gives $C=1/\lambda$. Scikit-learn
+fits the intercept separately and leaves it out of the penalty. We give
+it the 64 scaled pixel columns and put its fitted intercept back at the
+end of $w$ for evaluation. See [scikit-learn's binary logistic regression objective](https://scikit-learn.org/1.8/modules/linear_model.html#binary-case).
+
+The run above prints this comparison for $\lambda=1$ and $C=1$. The two
+scikit-learn fits used a tolerance of $10^{-8}$ and at most 20,000 solver
+iterations. SAGA used seed 42. Test log loss is the mean of the same
+per-example logistic losses over the 72 test images.
+
+| Solver | Training objective | Final gradient norm | Test log loss | Test accuracy |
+| --- | ---: | ---: | ---: | ---: |
+| Project Newton–CG | 2.930779113 | 2.333e-4 | 0.009067199 | 72/72 (100%) |
+| scikit-learn Newton–CG | 2.930779109 | 6.038e-7 | 0.009066640 | 72/72 (100%) |
+| scikit-learn SAGA | 2.930779109 | 8.666e-6 | 0.009066662 | 72/72 (100%) |

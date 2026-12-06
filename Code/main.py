@@ -1,5 +1,6 @@
 import time
 import numpy as np
+from sklearn.linear_model import LogisticRegression
 
 from newton_cg import newton_cg_optimize
 from softmax import (
@@ -21,7 +22,7 @@ from datasets import (
 def main():
     print("\n========== Binary Digits ==========")
     X_train, y_train, X_test, y_test = prepare_binary_digits()
-    train_binary_sigmoid(X_train, y_train, X_test, y_test)
+    run_binary_sigmoid_comparison(X_train, y_train, X_test, y_test)
     train_binary_arctan(X_train, y_train, X_test, y_test)
 
     print("\n========== Breast Cancer ==========")
@@ -36,6 +37,76 @@ def main():
     print("\n========== Wine ==========")
     X_train, y_train, X_test, y_test = prepare_wine()
     train_multiclass_softmax(X_train, y_train, X_test, y_test)
+
+
+def run_binary_sigmoid_comparison(
+    X_train, y_train, X_test, y_test, regularization_strength_lambda=1.0
+):
+    project_fit = train_binary_sigmoid(
+        X_train, y_train, X_test, y_test, regularization_strength_lambda
+    )
+    fitted_weights = {"Project Newton-CG": project_fit["weights"]}
+
+    # im matching the summed E_LR(w), so sklearn's 1 / C is our lambda.
+    sklearn_regularization_C = 1.0 / regularization_strength_lambda
+    for solver in ("newton-cg", "saga"):
+        baseline = LogisticRegression(
+            solver=solver,
+            C=sklearn_regularization_C,
+            fit_intercept=True,
+            tol=1.0e-8,
+            max_iter=20000,
+            random_state=42,
+        )
+        # sklearn fits b itself, so im leaving out the last column of ones.
+        baseline.fit(X_train[:, :-1], y_train)
+        # im putting b at the end so w matches our augmented x_n.
+        fitted_weights[f"scikit-learn {solver}"] = np.concatenate(
+            (baseline.coef_[0], baseline.intercept_)
+        )
+
+    print("\n===== Digits 0 vs. 1 Standard Sigmoid Comparison =====")
+    print(f"lambda = {regularization_strength_lambda:g}, C = {sklearn_regularization_C:g}")
+    print(
+        f"{'Solver':<23} {'Train objective':>15} {'Gradient norm':>14} "
+        f"{'Test log loss':>14} {'Test accuracy':>14}"
+    )
+    comparison = {}
+    for solver_name, weights in fitted_weights.items():
+        metrics = binary_sigmoid_metrics(
+            X_train, y_train, X_test, y_test, weights, regularization_strength_lambda
+        )
+        comparison[solver_name] = metrics
+        print(
+            f"{solver_name:<23} {metrics['training_objective']:>15.9f} "
+            f"{metrics['gradient_norm']:>14.3e} {metrics['test_log_loss']:>14.9f} "
+            f"{metrics['test_accuracy']:>14.2%}"
+        )
+    return comparison
+
+
+def binary_sigmoid_metrics(
+    X_train, y_train, X_test, y_test, weights, regularization_strength_lambda
+):
+    # im evaluating every w with the same training objective E_LR(w) and gradient g.
+    training_objective = binary_objective(
+        X_train, y_train, weights, regularization_strength_lambda
+    )
+    gradient, _ = binary_gradient_and_curvature(
+        X_train, y_train, weights, regularization_strength_lambda
+    )
+    # im averaging log(1 + exp(u_n)) - y_n * u_n over the test examples.
+    test_log_loss = binary_objective(X_test, y_test, weights, 0.0) / len(y_test)
+    test_probabilities = sigmoid(X_test @ weights)  # entry n is z_n on the test set
+    test_predictions = test_probabilities >= 0.5
+
+    return {
+        "training_objective": training_objective,
+        "gradient_norm": np.linalg.norm(gradient),  # Euclidean norm of g
+        "test_log_loss": test_log_loss,
+        "test_accuracy": np.mean(test_predictions == y_test),
+    }
+
 
 def run_newton_cg(objective, gradient_and_state, hvp, initial_weights):
     weights, status, history, counts = newton_cg_optimize(
