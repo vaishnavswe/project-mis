@@ -69,9 +69,10 @@ For the rubric and unresolved course details, see [Project Requirements](COT5615
 ## 6. Preliminary results — Digits 0 vs. 1
 
 Both binary models used the same stratified 80/20 split (seed 42),
-with 288 training images and 72 held-out images. We trained both with
-our Newton–CG solver and Armijo backtracking, starting from zero weights
-with $\lambda=1$.
+with 288 training images (142 zeros and 146 ones) and 72 held-out images
+(36 of each label). Each row has 64 scaled pixel values and a final 1 for the
+bias. We trained both models with our Newton–CG solver and Armijo
+backtracking, starting from zero weights with $\lambda=1$.
 
 | Metric | Sigmoid | Arctan |
 | --- | ---: | ---: |
@@ -144,7 +145,30 @@ entries and a final 1 for the bias.
 | scikit-learn Newton–CG | 29.797696318 | 9.989e-7 | 0.077872011 | 112/114 (98.25%) |
 | scikit-learn SAGA | 29.797696318 | 6.392e-6 | 0.077872000 | 112/114 (98.25%) |
 
-The same command from `Code/` prints both sigmoid comparison tables.
+### Project Newton–CG on both binary activations
+
+Both models used the same Breast Cancer split, started at zero weights,
+and used $\lambda=1$.
+
+| Metric | Sigmoid | Arctan |
+| --- | ---: | ---: |
+| Solver status | Converged | Converged |
+| Accepted Newton steps | 8 | 9 |
+| Initial training objective | 315.381967 | 0.000000 |
+| Final training objective | 29.797696 | −492.929469 |
+| Final gradient norm | 1.920e-5 | 2.815e-7 |
+| Objective evaluations | 9 | 10 |
+| Gradient evaluations | 9 | 10 |
+| Hessian–vector products | 110 | 99 |
+| Completed CG iterations | 110 | 99 |
+| Held-out accuracy | 112/114 (98.25%) | 111/114 (97.37%) |
+
+Arctan used 11 fewer Hessian–vector products and took one more accepted
+Newton step. Sigmoid classified one more test example correctly. Each
+training objective uses its own loss and starting value.
+
+The same command from `Code/` prints both sigmoid comparison tables and the
+Newton–CG results for arctan.
 
 ## 8. Standard softmax solver comparison (§6.2)
 
@@ -189,7 +213,9 @@ The maximum difference between the three training objectives was
 $1.59\times10^{-5}$ on Digits, and the Wine objectives agreed to eight decimal places. On Digits, SAGA
 stopped with a larger gradient norm than either Newton–CG solver. Our
 Newton–CG took 8 outer steps and 338 Hessian–vector products on Digits,
-and 7 outer steps and 79 Hessian–vector products on Wine.
+and 7 outer steps and 79 Hessian–vector products on Wine. The largest
+absolute row sum of the returned $W$ was $7.77\times10^{-16}$ on Digits
+and $1.11\times10^{-16}$ on Wine.
 
 We also checked $\lambda=2$ with $C=0.5$. The objective spreads were
 $5.28\times10^{-6}$ on Digits and $1.03\times10^{-10}$ on Wine.
