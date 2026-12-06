@@ -60,6 +60,13 @@ class TestSoftmax(unittest.TestCase):
             np.ones(2)
         )
 
+    def test_objective_preserves_loss_for_large_tied_scores(self):
+        X = np.ones((1, 1))
+        Y = np.array([[1.0, 0.0, 0.0]])
+        W = np.array([[1e16, 1e16, -2e16]])
+
+        self.assertAlmostEqual(softmax_objective(X, Y, W, 0.0), np.log(2.0))
+
     # Test 3: One-hot encoding
     def test_one_hot_encoding(self):
         y = np.array([0, 2, 1])

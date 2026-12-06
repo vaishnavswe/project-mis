@@ -1,7 +1,7 @@
 import time
 import numpy as np
 
-from optimizer import newton_cg
+from newton_cg import newton_cg_optimize
 from softmax import (
     softmax,
     one_hot_encode,
@@ -36,6 +36,23 @@ def main():
     print("\n========== Wine ==========")
     X_train, y_train, X_test, y_test = prepare_wine()
     train_multiclass_softmax(X_train, y_train, X_test, y_test)
+
+def run_newton_cg(objective, gradient_and_state, hvp, initial_weights):
+    weights, status, history, counts = newton_cg_optimize(
+        objective, gradient_and_state, hvp, initial_weights
+    )
+    return {
+        "weights": weights,
+        "status": status,
+        "converged": status == "converged",
+        "history": history,
+        "outer_iterations": len(history) - 1,
+        "cg_iterations": counts["cg_iterations"],
+        "hvp_calls": counts["hvp"],
+        "objective_calls": counts["objective"],
+        "gradient_calls": counts["gradient"],
+    }
+
 
 def sigmoid(scores):
     probabilities = np.empty_like(scores, dtype=float)
@@ -176,7 +193,7 @@ def train_binary_sigmoid(
     # Train using Newton-CG
     start_time = time.perf_counter()
 
-    result = newton_cg(
+    result = run_newton_cg(
         objective,
         gradient_and_curvature,
         hvp,
@@ -284,7 +301,7 @@ def train_binary_arctan(
     # Train using Newton-CG
     start_time = time.perf_counter()
 
-    result = newton_cg(
+    result = run_newton_cg(
         objective,
         gradient_and_curvature,
         hvp,
@@ -410,7 +427,7 @@ def train_multiclass_softmax(
     # Train using Newton-CG
     start_time = time.perf_counter()
 
-    result = newton_cg(
+    result = run_newton_cg(
         objective,
         gradient_and_curvature,
         hvp,

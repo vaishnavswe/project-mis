@@ -36,17 +36,10 @@ def softmax_objective(
 
     shifted_scores = scores - max_scores
 
-    log_sum_exp = (
-        max_scores[:, 0]
-        + np.log(
-            np.sum(np.exp(shifted_scores), axis=1)
-        )
-    )
+    log_sum_exp = np.log(np.sum(np.exp(shifted_scores), axis=1))
 
-    # Data loss
-    losses = log_sum_exp - np.sum(
-        Y * scores, axis=1
-    )
+    # Use the same shift in both terms of the loss.
+    losses = log_sum_exp - np.sum(Y * shifted_scores, axis=1)
 
     # Regularization excludes bias
     feature_weights = W[:-1, :]
