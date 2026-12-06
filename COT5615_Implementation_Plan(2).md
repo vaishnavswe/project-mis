@@ -1,6 +1,6 @@
 # COT5615 implementation plan
 
-All three project models run through `Code/main.py`. The standard sigmoid comparisons are complete on Digits 0 vs. 1 and Breast Cancer. Next, compare the standard softmax fits on ten-class Digits and Wine (§6.2).
+All three project models run through `Code/main.py`. The §6.2 sigmoid and softmax comparisons are complete on all four tasks. Next, collect repeated timings and convergence traces for §6.3.
 
 ## 1. Agree on inputs and interfaces (Writeup §2 — Common setup)
 
@@ -85,4 +85,4 @@ Keep the binary data, solver and mask. Change the functions that return $a(u)$, 
 | Solver behavior | Inspect accepted Armijo steps, final gradient norm, CG residuals, exit status and counters. | Actual decrease meets the bound. A capped or failed run is identifiable. |
 | Reference fits | Evaluate the same training objective and gradient on your weights and the reference weights. | Comparable objectives and predictions at tight tolerances. Center multiclass weights before a coefficient comparison. |
 
-Use a small repeatable synthetic example for derivative checks. Normalize the trial direction and try $h=10^{-3},10^{-4},10^{-5},10^{-6}$ in float64. Record the observed errors. Once one binary and one multiclass reference comparison agree, run the [experiment matrix](COT5615_Experiments_and_Submission.md).
+Use a small repeatable synthetic example for derivative checks. Normalize the trial direction and try $h=10^{-3},10^{-4},10^{-5},10^{-6}$ in float64. Record the observed errors. Use the [experiment matrix and recorded results](COT5615_Experiments_and_Submission.md) to reproduce the standard-model comparisons and collect the remaining measurements.

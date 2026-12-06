@@ -38,6 +38,8 @@ The [experiment script](Code/main.py) calls the [data loaders](Code/datasets.py)
 - Our solver now trains all three models. The two binary models use sigmoid and arctan. The multiclass model uses softmax.
 - We compared our sigmoid solver with scikit-learn Newton–CG and SAGA. All three got 72/72 test examples right on Digits 0 vs. 1 and 112/114 on Breast Cancer. The [experiment tables](COT5615_Experiments_and_Submission.md) also show how closely their objectives agree.
 
+- Ran the same three solvers on ten-class Digits and Wine using softmax. The experiment guide records the results, settings, and verification checks for all four standard-model comparisons.
+
 ### December 4, 2026
 
 - Created the five project guides and this README.
@@ -46,4 +48,4 @@ The [experiment script](Code/main.py) calls the [data loaders](Code/datasets.py)
 
 ### Next milestone
 
-Compare the three solvers on multiclass Digits and Wine (§6.2). Then collect repeated timings and make the convergence plots (§6.3).
+Collect repeated timings, summarize solver work, and make the convergence plots (§6.3).

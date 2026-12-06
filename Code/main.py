@@ -32,11 +32,11 @@ def main():
 
     print("\n========== Multiclass Digits ==========")
     X_train, y_train, X_test, y_test = prepare_multiclass_digits()
-    train_multiclass_softmax(X_train, y_train, X_test, y_test)
+    run_multiclass_softmax_comparison(X_train, y_train, X_test, y_test)
 
     print("\n========== Wine ==========")
     X_train, y_train, X_test, y_test = prepare_wine()
-    train_multiclass_softmax(X_train, y_train, X_test, y_test)
+    run_multiclass_softmax_comparison(X_train, y_train, X_test, y_test)
 
 
 def run_binary_sigmoid_comparison(
@@ -50,38 +50,23 @@ def run_binary_sigmoid_comparison(
     # im matching the summed E_LR(w), so sklearn's 1 / C is our lambda.
     sklearn_regularization_C = 1.0 / regularization_strength_lambda
     for solver in ("newton-cg", "saga"):
-        baseline = LogisticRegression(
-            solver=solver,
-            C=sklearn_regularization_C,
-            fit_intercept=True,
-            tol=1.0e-8,
-            max_iter=20000,
-            random_state=42,
+        baseline = fit_sklearn_logistic_regression(
+            X_train, y_train, solver, sklearn_regularization_C
         )
-        # sklearn fits b itself, so im leaving out the last column of ones.
-        baseline.fit(X_train[:, :-1], y_train)
         # im putting b at the end so w matches our augmented x_n.
         fitted_weights[f"scikit-learn {solver}"] = np.concatenate(
             (baseline.coef_[0], baseline.intercept_)
         )
 
-    print("\n===== Standard Sigmoid Solver Comparison =====")
-    print(f"lambda = {regularization_strength_lambda:g}, C = {sklearn_regularization_C:g}")
-    print(
-        f"{'Solver':<23} {'Train objective':>15} {'Gradient norm':>14} "
-        f"{'Test log loss':>14} {'Test accuracy':>14}"
-    )
     comparison = {}
     for solver_name, weights in fitted_weights.items():
-        metrics = binary_sigmoid_metrics(
+        comparison[solver_name] = binary_sigmoid_metrics(
             X_train, y_train, X_test, y_test, weights, regularization_strength_lambda
         )
-        comparison[solver_name] = metrics
-        print(
-            f"{solver_name:<23} {metrics['training_objective']:>15.9f} "
-            f"{metrics['gradient_norm']:>14.3e} {metrics['test_log_loss']:>14.9f} "
-            f"{metrics['test_accuracy']:>14.2%}"
-        )
+    print_solver_comparison(
+        "Standard Sigmoid", comparison,
+        regularization_strength_lambda, sklearn_regularization_C
+    )
     return comparison
 
 
@@ -106,6 +91,100 @@ def binary_sigmoid_metrics(
         "test_log_loss": test_log_loss,
         "test_accuracy": np.mean(test_predictions == y_test),
     }
+
+
+def run_multiclass_softmax_comparison(
+    X_train, y_train, X_test, y_test, regularization_strength_lambda=1.0
+):
+    project_fit = train_multiclass_softmax(
+        X_train, y_train, X_test, y_test, regularization_strength_lambda
+    )
+    fitted_weights = {"Project Newton-CG": project_fit["weights"]}
+    num_classes = project_fit["weights"].shape[1]
+    Y_train = one_hot_encode(y_train, num_classes)  # Y[n, k] is y_nk on the train set.
+    Y_test = one_hot_encode(y_test, num_classes)  # Same class columns on the test set.
+
+    # im matching the summed E_MC-LR(W), so sklearn's 1 / C is still our lambda.
+    sklearn_regularization_C = 1.0 / regularization_strength_lambda
+    for solver in ("newton-cg", "saga"):
+        # im using one SAGA tolerance for both datasets after Digits hit the cap at 1e-8.
+        tolerance = 1.0e-7 if solver == "saga" else 1.0e-8
+        baseline = fit_sklearn_logistic_regression(
+            X_train, y_train, solver, sklearn_regularization_C, tolerance=tolerance
+        )
+        # im putting each class k in column k of W and its b_k in the last row.
+        W = np.vstack((baseline.coef_.T, baseline.intercept_))
+        fitted_weights[f"scikit-learn {solver}"] = project_gauge(W)  # W @ e = 0
+
+    comparison = {}
+    for solver_name, W in fitted_weights.items():
+        comparison[solver_name] = multiclass_softmax_metrics(
+            X_train, Y_train, X_test, Y_test, W, regularization_strength_lambda
+        )
+    print_solver_comparison(
+        "Standard Softmax", comparison,
+        regularization_strength_lambda, sklearn_regularization_C
+    )
+    return comparison
+
+
+def multiclass_softmax_metrics(
+    X_train, Y_train, X_test, Y_test, W, regularization_strength_lambda
+):
+    # im measuring the same E_MC-LR(W) for all three fits.
+    training_objective = softmax_objective(
+        X_train, Y_train, W, regularization_strength_lambda
+    )
+    gradient, _ = softmax_gradient_and_curvature(
+        X_train, Y_train, W, regularization_strength_lambda
+    )
+    # im measuring G(W) along directions that satisfy the gauge W @ e = 0.
+    gradient_norm = np.linalg.norm(project_gauge(gradient), ord="fro")
+
+    # im averaging the softmax loss over test rows with lambda set to zero.
+    test_log_loss = softmax_objective(X_test, Y_test, W, 0.0) / len(Y_test)
+    test_probabilities = softmax(X_test @ W)  # Entry (n, k) is z_nk on the test set.
+    test_predictions = np.argmax(test_probabilities, axis=1)
+
+    return {
+        "training_objective": training_objective,
+        "gradient_norm": gradient_norm,
+        "test_log_loss": test_log_loss,
+        "test_accuracy": np.mean(test_predictions == np.argmax(Y_test, axis=1)),
+    }
+
+
+def fit_sklearn_logistic_regression(
+    X_train, y_train, solver, sklearn_regularization_C, *, tolerance=1.0e-8
+):
+    baseline = LogisticRegression(
+        solver=solver,
+        C=sklearn_regularization_C,
+        fit_intercept=True,
+        tol=tolerance,
+        max_iter=20000,
+        random_state=42,
+    )
+    # sklearn fits b itself, so im leaving out the last column of ones.
+    baseline.fit(X_train[:, :-1], y_train)
+    return baseline
+
+
+def print_solver_comparison(
+    model_name, comparison, regularization_strength_lambda, sklearn_regularization_C
+):
+    print(f"\n===== {model_name} Solver Comparison =====")
+    print(f"lambda = {regularization_strength_lambda:g}, C = {sklearn_regularization_C:g}")
+    print(
+        f"{'Solver':<23} {'Train objective':>15} {'Gradient norm':>14} "
+        f"{'Test log loss':>14} {'Test accuracy':>14}"
+    )
+    for solver_name, metrics in comparison.items():
+        print(
+            f"{solver_name:<23} {metrics['training_objective']:>15.9f} "
+            f"{metrics['gradient_norm']:>14.3e} {metrics['test_log_loss']:>14.9f} "
+            f"{metrics['test_accuracy']:>14.2%}"
+        )
 
 
 def run_newton_cg(objective, gradient_and_state, hvp, initial_weights):

@@ -2,7 +2,7 @@
 
 This run plan follows §6–8 of the revised course writeup. It uses the proposed Breast Cancer Wisconsin and Wine datasets, SAGA as the first-order reference, and the three-model scope from Lecture 34. The numerical settings below are suggested team choices. Record the settings actually used.
 
-The two binary sigmoid comparisons are complete. Their results appear in sections 6 and 7 below. Our softmax solver runs on Digits and Wine. The scikit-learn softmax comparisons, median timings and convergence plots are still open.
+The §6.2 solver comparisons are complete for binary sigmoid and multiclass softmax. Sections 6–8 record the measured results. The repeated timings and convergence plots for §6.3 are still open.
 
 ## 1. Run matrix
 
@@ -145,3 +145,61 @@ entries and a final 1 for the bias.
 | scikit-learn SAGA | 29.797696318 | 6.392e-6 | 0.077872000 | 112/114 (98.25%) |
 
 The same command from `Code/` prints both sigmoid comparison tables.
+
+## 8. Standard softmax solver comparison (§6.2)
+
+All three solvers use the same stratified 80/20 splits (seed 42), training
+means and scales, and float64 features. Counts below are in class label order.
+
+| Dataset | Training class counts | Test class counts | Feature columns → augmented columns |
+| --- | --- | --- | ---: |
+| Digits (classes 0–9) | 142, 146, 142, 146, 145, 145, 145, 143, 139, 144 | 36, 36, 35, 37, 36, 37, 36, 36, 35, 36 | 64 → 65 |
+| Wine (classes 0–2) | 47, 57, 38 | 12, 14, 10 | 13 → 14 |
+
+All comparisons use Lecture 34's summed softmax objective with the
+$\lambda/2$ squared Frobenius penalty on the feature weights. The
+unweighted scikit-learn objective uses the mean loss and a penalty of
+$\lVert W_{\mathrm{features}}\rVert_F^2/(2NC)$. Multiplying by $N$ gives
+the project objective when $C=1/\lambda$. Scikit-learn fits its own intercept
+on the scaled features. To evaluate each fit using the project equations, we
+transpose its coefficients to put classes in columns, put the intercepts
+in the last row, and center each row across classes to enforce $We=0$.
+We report the Frobenius norm of the projected gradient and average the
+unregularized softmax loss over the held-out examples. [Lecture 34, slides 2–5 and 8–9](Lecture%20slides/Logistic%20Regression/cot5615fa26_lecture34_MC-LR_code.pdf) [scikit-learn's multinomial objective](https://scikit-learn.org/1.8/modules/linear_model.html#multinomial-case)
+
+The recorded run used $\lambda=1$, $C=1$, NumPy 2.3.5, and scikit-learn 1.8.0.
+The scikit-learn tolerance was $10^{-8}$ for Newton–CG and $10^{-7}$ for
+SAGA, with a 20,000-iteration cap and seed 42. At $10^{-8}$, SAGA reached
+the cap on Digits. Both softmax comparisons below ran without convergence
+warnings at the recorded settings. Our Newton–CG used zero initial weights,
+a cap of 40 outer steps and 100 CG iterations per step, CG residual tolerance
+$10^{-3}$ relative to the right-hand side, and gradient threshold
+$10^{-8}+10^{-6}\lVert G_0\rVert_F$, where $G_0$ is the initial projected gradient.
+
+| Dataset | Solver | Training objective | Final projected gradient norm | Test log loss | Test accuracy |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Digits (ten classes) | Project Newton–CG | 95.505273892 | 5.641e-05 | 0.102908364 | 350/360 (97.22%) |
+| Digits (ten classes) | scikit-learn Newton–CG | 95.505273892 | 6.797e-08 | 0.102909504 | 350/360 (97.22%) |
+| Digits (ten classes) | scikit-learn SAGA | 95.505289746 | 3.208e-03 | 0.102895440 | 350/360 (97.22%) |
+| Wine | Project Newton–CG | 10.096344183 | 4.012e-05 | 0.073890492 | 35/36 (97.22%) |
+| Wine | scikit-learn Newton–CG | 10.096344182 | 3.014e-07 | 0.073890356 | 35/36 (97.22%) |
+| Wine | scikit-learn SAGA | 10.096344182 | 1.795e-05 | 0.073890228 | 35/36 (97.22%) |
+
+The maximum difference between the three training objectives was
+$1.59\times10^{-5}$ on Digits, and the Wine objectives agreed to eight decimal places. On Digits, SAGA
+stopped with a larger gradient norm than either Newton–CG solver. Our
+Newton–CG took 8 outer steps and 338 Hessian–vector products on Digits,
+and 7 outer steps and 79 Hessian–vector products on Wine.
+
+We also checked $\lambda=2$ with $C=0.5$. The objective spreads were
+$5.28\times10^{-6}$ on Digits and $1.03\times10^{-10}$ on Wine.
+Across the four scikit-learn fits at that setting, the converted weights
+reproduced scikit-learn's held-out probabilities within $1.5\times10^{-15}$
+and log loss within $5\times10^{-17}$. All 27 unit tests passed.
+
+From the repository root, reproduce the standard-model tables and run the tests.
+
+```bash
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python -W error Code/main.py
+python -m unittest discover -s Code
+```
