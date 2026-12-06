@@ -126,3 +126,20 @@ per-example logistic losses over the 72 test images.
 | Project Newton–CG | 2.930779113 | 2.333e-4 | 0.009067199 | 72/72 (100%) |
 | scikit-learn Newton–CG | 2.930779109 | 6.038e-7 | 0.009066640 | 72/72 (100%) |
 | scikit-learn SAGA | 2.930779109 | 8.666e-6 | 0.009066662 | 72/72 (100%) |
+
+## 7. Preliminary results — Breast Cancer Wisconsin
+
+The standard sigmoid comparison uses the same solver settings, $\lambda=1$
+and $C=1$, and the same Lecture 30 equations as the Digits comparison.
+The stratified 80/20 split (seed 42) has 455 training examples and 114
+test examples. The class counts for labels 0 and 1 are 170 and 285 in
+training, and 42 and 72 in testing. After scaling, each row has 30 feature
+entries and a final 1 for the bias.
+
+| Solver | Training objective | Final gradient norm | Test log loss | Test accuracy |
+| --- | ---: | ---: | ---: | ---: |
+| Project Newton–CG | 29.797696318 | 1.920e-5 | 0.077872035 | 112/114 (98.25%) |
+| scikit-learn Newton–CG | 29.797696318 | 9.989e-7 | 0.077872011 | 112/114 (98.25%) |
+| scikit-learn SAGA | 29.797696318 | 6.392e-6 | 0.077872000 | 112/114 (98.25%) |
+
+The same command from `Code/` prints both sigmoid comparison tables.

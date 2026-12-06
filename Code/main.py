@@ -20,14 +20,14 @@ from datasets import (
 
 
 def main():
-    print("\n========== Binary Digits ==========")
+    print("\n========== Digits 0 vs. 1 ==========")
     X_train, y_train, X_test, y_test = prepare_binary_digits()
     run_binary_sigmoid_comparison(X_train, y_train, X_test, y_test)
     train_binary_arctan(X_train, y_train, X_test, y_test)
 
     print("\n========== Breast Cancer ==========")
     X_train, y_train, X_test, y_test = prepare_breast_cancer()
-    train_binary_sigmoid(X_train, y_train, X_test, y_test)
+    run_binary_sigmoid_comparison(X_train, y_train, X_test, y_test)
     train_binary_arctan(X_train, y_train, X_test, y_test)
 
     print("\n========== Multiclass Digits ==========")
@@ -65,7 +65,7 @@ def run_binary_sigmoid_comparison(
             (baseline.coef_[0], baseline.intercept_)
         )
 
-    print("\n===== Digits 0 vs. 1 Standard Sigmoid Comparison =====")
+    print("\n===== Standard Sigmoid Solver Comparison =====")
     print(f"lambda = {regularization_strength_lambda:g}, C = {sklearn_regularization_C:g}")
     print(
         f"{'Solver':<23} {'Train objective':>15} {'Gradient norm':>14} "
