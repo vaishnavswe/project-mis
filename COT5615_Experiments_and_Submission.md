@@ -1,6 +1,8 @@
 # COT5615 experiments and submission
 
-This run plan follows §6–8 of the attached writeup. It uses the proposed Breast Cancer Wisconsin and Wine datasets, SAGA as the first-order reference, and the three-model scope from Lecture 34. The numerical settings below are suggested team choices. Record the settings actually used. [Project writeup](https://chatgpt.com/library?file_id=libfile_64b703582d0081919b06fed5eaccde87&account_id=personal)
+This run plan follows §6–8 of the revised course writeup. It uses the proposed Breast Cancer Wisconsin and Wine datasets, SAGA as the first-order reference, and the three-model scope from Lecture 34. The numerical settings below are suggested team choices. Record the settings actually used.
+
+The two binary sigmoid comparisons are complete. Their results appear in sections 6 and 7 below. Our softmax solver runs on Digits and Wine. The scikit-learn softmax comparisons, median timings and convergence plots are still open.
 
 ## 1. Run matrix
 
@@ -12,7 +14,7 @@ This run plan follows §6–8 of the attached writeup. It uses the proposed Brea
 | Wine, three classes | Same three softmax fits. | 3 |
 | **Total** | **Four tasks, three underlying datasets, one regularization setting** | **14** |
 
-Use the same splits for all methods within each task. A possible starting configuration is an 80/20 stratified split, seed 42, float64 and $\lambda=1$. Fix stochastic solver seeds. Fit the feature means and scales on the training partition and reuse them on the held-out partition. Record class counts per split, class order, sample sizes and the number of columns before and after adding the bias. With all original features retained, these dimensions are $64\to65$ for Digits, $30\to31$ for Breast Cancer, and $13\to14$ for Wine.
+Use the same splits for all methods within each task. The current runs use an 80/20 stratified split, seed 42, float64 and $\lambda=1$. Fix stochastic solver seeds. Fit the feature means and scales on the training partition and reuse them on the held-out partition. Record class counts per split, class order, sample sizes and the number of columns before and after adding the bias. With all original features retained, these dimensions are $64\to65$ for Digits, $30\to31$ for Breast Cancer, and $13\to14$ for Wine.
 
 ## 2. Make the reference comparison fair
 
@@ -53,14 +55,14 @@ For unweighted L2 logistic regression, the corresponding scikit-learn reference 
 ## 5. Submission checklist
 
 - [ ] Mathematical report derives all three objectives, gradients, HVPs and convexity. It states the custom activation’s domain, derivative and primitive, the bias convention and the softmax gauge.
-- [ ] Primary implementation contains stable activations and losses, matrix-free binary and multiclass Newton–CG, gauge projection, Armijo, stopping criteria, safeguards and evaluation counters.
+- [x] Primary implementation contains stable activations and losses, matrix-free binary and multiclass Newton–CG, gauge projection, Armijo, stopping criteria, safeguards and evaluation counters.
 - [ ] Numerical verification includes measured gradient/HVP checks and a multiclass gauge check. Any solver failure or cap is visible in the results.
 - [ ] Script or notebook reproduces the splits, preprocessing, fits, timing repeats, tables and convergence plots from documented commands. Record package versions, seeds, hardware, thread settings, $\lambda$, $C$, tolerances and iteration caps.
 - [ ] Data summary includes class counts and feature dimensions. Standard solvers use matched objectives. Measurements and calibration discussion reference the actual runs.
 - [ ] Report includes the custom activation’s effect on curvature, CG work, convergence and held-out predictions. Label suggested choices, approximations and limits of the measurements.
 - [ ] Check the Canvas assignment for exact upload format, team submission instructions and deadline. Lecture 32 announced **December 11 at 4 a.m.** and a voluntary presentation. The attached writeup does not specify packaging.
 
-For the rubric and unresolved course details, see [Project Requirements](COT5615_Project_Requirements.md). For the algorithms behind the measurements, see [Implementation Plan](COT5615_Implementation_Plan.md).
+For the rubric and unresolved course details, see [Project Requirements](COT5615_Project_Requirements.md). For the algorithms behind the measurements, see [Implementation Plan](COT5615_Implementation_Plan%282%29.md).
 
 
 ---

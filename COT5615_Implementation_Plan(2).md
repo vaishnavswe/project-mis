@@ -1,25 +1,25 @@
 # COT5615 implementation plan
 
-**First milestone:** train your own standard binary model on Digits 0 vs. 1, check its derivatives, then reproduce the fit with the reference Newton solver. That single run exercises data preparation, model math, Newton–CG, the line search and the objective conversion before you add multiclass shapes.
+All three project models run through `Code/main.py`. The standard sigmoid comparisons are complete on Digits 0 vs. 1 and Breast Cancer. Next, compare the standard softmax fits on ten-class Digits and Wine (§6.2).
 
 ## 1. Agree on inputs and interfaces (Writeup §2 — Common setup)
 
-Use `float64`, examples as rows, a **final bias coordinate**, and one column per class in $W$. Keep a separate view of the standardized features before adding the bias for scikit-learn. This guide uses $P=D+1$, $X$ of shape $(N,P)$ and $W$ of shape $(P,K)$. Lecture 30’s binary code puts the bias first. Lecture 34’s multiclass snippets put classes in rows. If you adapt either snippet, translate its axes and bias index together. [Lecture 30, pp. 7–10](https://chatgpt.com/library?file_id=libfile_fd88fe75e4d481918a731b282b13f902&account_id=personal) [Lecture 34, pp. 10–12](https://chatgpt.com/library?file_id=libfile_bbe23b672cb48191a606adaecc9ce682&account_id=personal)
+Use `float64`, examples as rows, a **final bias coordinate**, and one column per class in $W$. Keep a separate view of the standardized features before adding the bias for scikit-learn. This guide uses $P=D+1$, $X$ of shape $(N,P)$ and $W$ of shape $(P,K)$. Lecture 30’s binary code puts the bias first. Lecture 34’s multiclass snippets put classes in rows. If you adapt either snippet, translate its axes and bias index together. [Lecture 30, pp. 7–10](Lecture%20slides/Logistic%20Regression/cot5615fa26_lecture30_Logistic_Regression_Code.pdf) [Lecture 34, pp. 10–12](Lecture%20slides/Logistic%20Regression/cot5615fa26_lecture34_MC-LR_code.pdf)
 
 | Routine | Input and output |
 | --- | --- |
 | `objective(theta)` | Returns the summed data loss plus the masked penalty as a scalar. Armijo calls this for each trial. |
 | `gradient_and_state(theta)` | Returns the gradient and per-example quantities reusable at the current weights, such as binary curvature or softmax probabilities. |
-| `hvp(state, direction)` | Returns one Hessian product of the same shape as the direction. Keep state fixed throughout the current CG solve. |
+| `hvp(direction, state)` | Returns one Hessian product of the same shape as the direction. Keep state fixed throughout the current CG solve. |
 | `project(direction)` | For multiclass, subtract the mean across class columns from each row. For binary, return the direction directly. |
-| `fit(...)` | Returns fitted weights, exit status and a history containing objective, gradient norm, work counts and elapsed time. |
+| `newton_cg_optimize(...)` | Returns weights, exit status, history and total work counts. Each history row includes elapsed time. |
 
-Build the primary solver from the math with NumPy. The professor explicitly allows adapting the binary starter and supplies multiclass snippets as hints. Implement the multiclass training path yourself. Use library fits to benchmark or verify. [Project writeup, §5–7](https://chatgpt.com/library?file_id=libfile_64b703582d0081919b06fed5eaccde87&account_id=personal)
+Build the primary solver from the math with NumPy. The professor explicitly allows adapting the binary starter and supplies multiclass snippets as hints. Implement the multiclass training path yourself. Use library fits to benchmark or verify.
 
 ## 2. Make one binary task work (Writeup §3.1 — Standard sigmoid model, and §6.1 — Datasets)
 
 1. Select Digits labels 0 and 1. Create a reproducible stratified split. Fit means and standard deviations on training features. Give a constant training column a scale of one. Apply the same transform to held-out rows, then append the ones.
-2. Start at zero weights. For hard labels compute each sigmoid loss as `np.logaddexp(0, (1 - 2*y) * u)` with signed or floating labels and `u = X @ w`. For $u\ge0$, evaluate the sigmoid as $1/(1+e^{-u})$. On the negative branch use $e^u/(1+e^u)$. Index the two branches independently to avoid evaluating the unused exponential.
+2. Start at zero weights. For hard labels compute each sigmoid loss as `np.logaddexp(0.0, u) - y * u`, where `u = X @ w`. Entry $i$ is $\log(1+e^{u_i})-y_i u_i$ (Lecture 30, slide 7). For $u\ge0$, evaluate the sigmoid as $1/(1+e^{-u})$. On the negative branch use $e^u/(1+e^u)$. Index the two branches independently to avoid evaluating the unused exponential.
 3. Form `g = X.T @ (z - y) + lam * masked(w)` and cache `r = z * (1 - z)`. Return `X.T @ (r * (X @ v)) + lam * masked(v)` for the product. A mask zeros the final feature entry or feature row on a copy.
 4. At zero weights check $E=N\log 2$, $z_i=0.5$ and $r_i=0.25$. Perturb only the intercept and check that the penalty stays fixed. Test with scores around $-1000$ and $1000$ so unstable exponentiation shows up early.
 
@@ -32,10 +32,10 @@ Build the primary solver from the math with NumPy. The professor explicitly allo
 ```text
 rr = dot(r, r)
 while sqrt(rr) > inner_rtol * norm(b) and iterations < inner_cap:
-    h = hvp(state, p)
+    h = hvp(p, state)
     curvature = dot(p, h)
     if curvature is nonfinite or nonpositive:
-        exit CG with a curvature flag
+        break  # use the accumulated direction if its slope is negative
     step = rr / curvature
     d = d + step * p
     r = r - step * h
@@ -47,7 +47,7 @@ while sqrt(rr) > inner_rtol * norm(b) and iterations < inner_cap:
 
 For multiclass, use the projected operator $V\mapsto\Pi(H[\Pi(V)])$ and a centered right-hand side. Count every actual HVP call, even one that triggers the safeguard. If CG hits its cap, a finite accumulated direction can still be used if its slope is negative. Document the cap and the residual tolerance.
 
-**Accept a step.** Compute $s=\langle g,d\rangle$. If the direction is nonfinite or $s\ge0$ away from convergence, try the projected negative gradient and recompute $s$. Start with $\alpha=1$. Accept a finite trial only when $E_{\rm trial}\le E_{\rm current}+c\alpha s$. Otherwise halve $\alpha$ and retry. Example choices are $c=10^{-4}$ and minimum $\alpha=10^{-12}$. If the search exhausts its budget, keep the last accepted weights and record line-search failure. Reuse the accepted objective for the next iteration, update the weights and refresh the state there. [Lecture 29](https://chatgpt.com/library?file_id=libfile_a400a034baac81919d3737d6979d1eac&account_id=personal)
+**Accept a step.** Compute $s=\langle g,d\rangle$. If the direction is nonfinite or $s\ge0$ away from convergence, try the projected negative gradient and recompute $s$. Start with $\alpha=1$. Accept a finite trial only when $E_{\rm trial}\le E_{\rm current}+c\alpha s$. Otherwise halve $\alpha$ and retry. Example choices are $c=10^{-4}$ and minimum $\alpha=10^{-12}$. If the search exhausts its budget, keep the last accepted weights and record line-search failure. Reuse the accepted objective for the next iteration, update the weights and refresh the state there. [Lecture 29](Lecture%20slides/Logistic%20Regression/cot5615fa26_lecture29_The_Armijo_Rule.pdf)
 
 **Record work as it happens.** Increment objective counts for every evaluation, including rejected and accepted trials. Count gradient and HVP calls at their evaluation points. Keep both completed CG iterations and HVP calls. Store an initial history row and one row per accepted step. Evaluate the final gradient at the returned weights even if a cap was reached. Mark any timing or evaluation performed solely for offline analysis separately.
 
@@ -73,9 +73,7 @@ The full objective sums `loss_i` and adds $\lambda\|\mathrm{masked}(W)\|_F^2/2$.
 
 ## 5. Plug in the custom binary model (Writeup §3.2 — A general monotone activation)
 
-Keep the binary data, solver and mask. Change the functions that return $a(u)$, $a'(u)$ and the matching primitive $F(u)$. The objective uses $F(u)-yu$, the gradient uses $a(u)-y$, and the HVP uses $a'(u)$. The [Math Derivations](COT5615_Math_Derivations.md) include one candidate and the arctan caveat.
-
-For the worked square-root candidate, let $s=(2y-1)u$ and $h=\operatorname{hypot}(1,s)$. Its hard-label loss is $(h-s)/2$. For $s>0$, evaluate it as $1/[2(h+s)]$ to avoid subtracting nearly equal numbers. For $s\le0$, the direct form is stable. Apply similar care to residuals in saturated tails. For example, $a(u)-1=-a(-u)$ and $a(-|u|)=1/[2h(h+|u|)]$. State the exact activation and normalization your team ends up using.
+Keep the binary data, solver and mask. Change the functions that return $a(u)$, $a'(u)$ and the matching primitive $F(u)$. The objective uses $F(u)-yu$, the gradient uses $a(u)-y$, and the HVP uses $a'(u)$. The implemented choice is $a(u)=1/2+\arctan(u)/\pi$. Its primitive starts at zero because the integral from $-\infty$ in §3.2 diverges for arctan. See [Math Derivations](COT5615_Math_Derivations.md) for the loss used in code.
 
 ## 6. Verification before running the full comparison (Writeup §7, item 3 — Numerical checks, and §6.2 — Solver comparisons)
 
