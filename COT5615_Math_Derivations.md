@@ -4,7 +4,7 @@ The project asks for three objects for each classifier. The **objective** measur
 
 ## 1. Fix one notation
 
-Let $P=D+1$ and place the bias last. Each augmented example $x_i$ is a column of length $P$. The design matrix $X$ has shape $N\times P$ and row $i$ is $x_i^\top$. The lecture’s bias mask is $C=\operatorname{diag}(1,\ldots,1,0)$. Applying it in code zeros the final coordinate. In the experiments, scikit-learn’s `C` is a separate scalar equal to $1/\lambda$.
+Let $P=D+1$ and place the bias last. Each augmented example $x_i$ is a column of length $P$. The design matrix $X$ has shape $N\times P$ and row $i$ is $x_i^\top$. The lecture’s bias mask is $C=\mathrm{diag}(1,\ldots,1,0)$. Applying it in code zeros the final coordinate. In the experiments, scikit-learn’s `C` is a separate scalar equal to $1/\lambda$.
 
 For binary classification $w,v\in\mathbb R^P$. For multiclass classification $W,V\in\mathbb R^{P\times K}$, one column per class. $V$ and $v$ are trial directions supplied by CG. Every objective sums the example losses and adds a single penalty. Assume $\lambda>0$.
 
@@ -157,7 +157,7 @@ $$
 =\frac{\mathbf1_{k=j}e^{u_k}T-e^{u_k}e^{u_j}}{T^2}
 =z_k(\mathbf1_{k=j}-z_j).
 $$
-The diagonal entries are $z_k(1-z_k)$ and the off-diagonal entries are $-z_kz_j$. Lecture 34 calls this matrix $S_i$ and writeup §4.1 calls it $J_i$. Both give $S_i=J_i=\operatorname{diag}(z_i)-z_i z_i^\top$.
+The diagonal entries are $z_k(1-z_k)$ and the off-diagonal entries are $-z_kz_j$. Lecture 34 calls this matrix $S_i$ and writeup §4.1 calls it $J_i$. Both give $S_i=J_i=\mathrm{diag}(z_i)-z_i z_i^\top$.
 
 **Apply the Hessian to a proposed perturbation $V$.** At example $i$, changing $W$ to $W+tV$ changes the score in direction $q_i=V^\top x_i$. Differentiating its probabilities gives $S_i q_i$. In the gradient only $z_i$ and the penalty depend on $W$, so
 $$
