@@ -80,13 +80,17 @@ with $\lambda=1$.
 | Final gradient norm | 2.333e-4 | 1.544e-4 |
 | Objective evaluations | 9 | 9 |
 | Gradient evaluations | 9 | 9 |
-| Hessian–vector products | 82 | 68 |
-| Completed CG iterations | 82 | 68 |
+| Hessian–vector products | 82 | 69 |
+| Completed CG iterations | 82 | 69 |
 | Held-out accuracy | 72/72 (100%) | 72/72 (100%) |
 
 On this split, both models took eight Newton steps and classified all
-72 held-out images correctly. Arctan used 14 fewer Hessian–vector products.
+72 held-out images correctly. Arctan used 13 fewer Hessian–vector products.
 Each objective decreased relative to its own starting value. The models
 use different loss functions and objective baselines.
 
-Reproduce both runs from `Code/` with `python main.py`.
+These results used NumPy 2.3.5 and scikit-learn 1.8.0. To reproduce both runs from `Code/`, use:
+
+```bash
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python main.py
+```
